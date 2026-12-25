@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>pi_health_monitor</name>
+  <version>0.1.0</version>
+  <description>Turns micro-ROS telemetry from a Raspberry Pi into ROS 2 diagnostics.</description>
+  <maintainer email="rivindu02@users.noreply.github.com">Rivindu Kumarage</maintainer>
+  <license>MIT</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>diagnostic_msgs</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

@@ -1,0 +1,37 @@
+# Cross-compiles the micro-ROS client library and the Pi binary.
+#   TARGET_TRIPLE=aarch64-linux-gnu  Raspberry Pi (64-bit)
+#   TARGET_TRIPLE=x86_64-linux-gnu   laptop, used by the integration test
+FROM docker.io/library/ros:jazzy AS lib
+ARG TARGET_TRIPLE=aarch64-linux-gnu
+ARG MICRO_ROS_SETUP_COMMIT=38bab801097c7c826a80acd08f9e5e1833d9c9bb
+ENV TARGET_TRIPLE=${TARGET_TRIPLE}
+SHELL ["/bin/bash", "-eo", "pipefail", "-c"]
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      python3-pip curl flex bison libncurses-dev \
+      "gcc-${TARGET_TRIPLE//_/-}" "g++-${TARGET_TRIPLE//_/-}"
+
+WORKDIR /uros
+RUN git clone https://github.com/micro-ROS/micro_ros_setup.git src/micro_ros_setup \
+ && git -C src/micro_ros_setup checkout -q "$MICRO_ROS_SETUP_COMMIT" \
+ && source /opt/ros/jazzy/setup.bash \
+ && rosdep update && rosdep install --from-paths src -y --ignore-src \
+ && colcon build && source install/setup.bash \
+ && ros2 run micro_ros_setup create_firmware_ws.sh generate_lib
+
+COPY toolchain.cmake colcon.meta /uros/
+# build_firmware.sh calls plain `ar`, which cannot index foreign-arch objects.
+RUN mkdir /xbin && for t in ar ranlib; do ln -s "$(command -v "$TARGET_TRIPLE-$t")" /xbin/$t; done \
+ && source /opt/ros/jazzy/setup.bash && source install/setup.bash \
+ && PATH=/xbin:$PATH ros2 run micro_ros_setup build_firmware.sh /uros/toolchain.cmake /uros/colcon.meta \
+ && test -s firmware/build/libmicroros.a
+
+FROM lib AS app
+COPY CMakeLists.txt /app/
+COPY src /app/src
+COPY test /app/test
+RUN cmake -S /app -B /app/build -DCMAKE_TOOLCHAIN_FILE=/uros/toolchain.cmake \
+      -DCMAKE_BUILD_TYPE=Release -DMICROROS_DIR=/uros/firmware/build \
+ && cmake --build /app/build -j \
+ && if [ "$TARGET_TRIPLE" = "$(uname -m)-linux-gnu" ]; then ctest --test-dir /app/build --output-on-failure; fi
+

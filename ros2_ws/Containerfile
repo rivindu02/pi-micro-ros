@@ -1,0 +1,7 @@
+FROM docker.io/library/ros:jazzy
+WORKDIR /ws
+COPY src src
+RUN . /opt/ros/jazzy/setup.sh && colcon build \
+ && cd src/pi_health_monitor && python3 -m pytest -q test
+RUN printf '#!/bin/bash\nsource /ws/install/setup.bash\nexec "$@"\n' > /entry.sh && chmod +x /entry.sh
+ENTRYPOINT ["/entry.sh"]
